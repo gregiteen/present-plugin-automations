@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { evaluateFinOpsGate, recordFinOpsLlmRun, taskCostTier } from './finops-governor.mjs';
+import { evaluateFinOpsGate, readFinOpsPolicy, recordFinOpsLlmRun, taskCostTier, writeFinOpsPolicy } from './finops-governor.mjs';
 import { advanceDreamCycle, filterActiveDreamTargets } from './dream-schedule.mjs';
 
 describe('FinOps Governor', () => {
@@ -71,5 +71,16 @@ describe('FinOps Governor', () => {
     expect(outcome.ok).toBe(true);
     expect(outcome.skippedUnchanged).toBe(1);
     expect(calls).toBe(0);
+  });
+
+  it('persists and validates harness/model FinOps policy overrides', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'finops-policy-'));
+    const policyPath = path.join(dir, 'finops-policy.json');
+    try {
+      const saved = writeFinOpsPolicy({ llmBackgroundEnabled: true, harness: 'agy', model: 'gemini-helium-low', maxDailyLlmRuns: 10 }, policyPath);
+      expect(saved).toMatchObject({ llmBackgroundEnabled: true, harness: 'agy', model: 'gemini-helium-low', maxDailyLlmRuns: 10 });
+      expect(readFinOpsPolicy(policyPath)).toMatchObject({ llmBackgroundEnabled: true, harness: 'agy', model: 'gemini-helium-low', maxDailyLlmRuns: 10 });
+      expect(() => writeFinOpsPolicy({ minAgyQuotaPercent: 150 }, policyPath)).toThrow(/between 0 and 100/);
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 });

@@ -99,11 +99,14 @@ export function taskTimeoutMs(task, manifest) {
   return Number.isInteger(value) ? value : DEFAULT_TIMEOUT_MS;
 }
 
+export const PLACEMENT_OFF = 'off';
+export const DEFAULT_QUARANTINE_THRESHOLD = 5;
+
 /** A selected-node task stays idle until this node's plugin record selects it. */
 export function taskRunsOnNode(task, record, self, meshNodeKey = (v) => String(v).toLowerCase()) {
   if (task.placement !== 'selected-node') return true;
   const selected = String(record?.task_nodes?.[task.command] || '').trim();
-  if (!selected || !self?.hostname) return false;
+  if (!selected || selected === PLACEMENT_OFF || !self?.hostname) return false;
   return selected === self.ip || meshNodeKey(selected) === meshNodeKey(self.hostname);
 }
 
@@ -216,12 +219,33 @@ export async function runDuePluginTasks(options) {
     const runs = { ...(record?.task_runs || {}) };
     const incidents = { ...(record?.task_incidents || {}) };
     const outcomes = { ...(record?.task_outcomes || {}) };
+    const taskNodes = { ...(record?.task_nodes || {}) };
+    let taskNodesChanged = false;
     let changed = false;
 
     let tasks = plugin.manifest.tasks;
     if (plugin.id === 'automations') {
       try { tasks = [...tasks, ...asTasks((options.bindings || readBindings)())]; }
       catch (error) { core.logger.warn('plugin-tasks', `Cannot read composed schedules: ${error.message}`); }
+    }
+    if (options.autoPlace === true && selfNode?.hostname) {
+      for (const task of tasks) {
+        if (task.placement !== 'selected-node' || task.auto_place === false) continue;
+        const current = String(taskNodes[task.command] || '').trim();
+        if (current) continue; // Already placed or explicitly 'off'.
+        taskNodes[task.command] = selfNode.hostname;
+        taskNodesChanged = true;
+        changed = true;
+        try {
+          await core.appendVfsEvent(`plugins/${plugin.id}/task-placed-${Date.now()}`, {
+            kind: 'plugin.task_placed', plugin_id: plugin.id, command: task.command,
+            node: selfNode.hostname, mode: 'auto-place',
+          }, { actorRole: 'system', intent: 'Record automatic Cloud placement of selected-node task', vaultRoot: core.vaultForPluginsDir(plugin.pluginsDir) });
+        } catch (err) {
+          core.logger.warn('plugin-tasks', `Could not record auto-placement for ${plugin.id}:${task.command}: ${err.message}`);
+        }
+      }
+      if (taskNodesChanged) record = { ...record, task_nodes: taskNodes };
     }
     for (const task of tasks) {
       if (!taskRunsOnNode(task, record, selfNode, core.meshNodeKey)) continue;
@@ -312,6 +336,13 @@ export async function runDuePluginTasks(options) {
       }
 
       const previousIncident = incidents[task.command];
+      // Consecutive-failure circuit-breaker: skip quarantined tasks until operator resets or runs manually.
+      if (previousIncident?.quarantined === true) {
+        runs[task.command] = slot;
+        changed = true;
+        results.push({ plugin: plugin.id, command: task.command, slot, ok: true, skipped: true, skipReason: 'quarantined' });
+        continue;
+      }
       // Consecutive-failure backoff: avoid hammering chronically broken tasks every slot.
       if (options.enableBackoff !== false && previousIncident?.failures >= 2 && previousIncident?.lastFailedAt) {
         const backoffMs = failureBackoffMinutes(previousIncident.failures) * 60_000;
@@ -471,6 +502,15 @@ export async function runDuePluginTasks(options) {
       }
       const alertConfig = plugin.manifest.alerts;
       const monitoringFailed = alertConfig?.command === subcommand;
+      const quarantineThreshold = Number.isInteger(options.quarantineThreshold)
+        ? options.quarantineThreshold
+        : (Number.isInteger(record?.task_policy?.quarantineAfter) ? record.task_policy.quarantineAfter : DEFAULT_QUARANTINE_THRESHOLD);
+      if (!ok && incident && quarantineThreshold > 0 && !isCriticalTask(plugin.id, task.command) && !monitoringFailed && incident.failures >= quarantineThreshold) {
+        incident.quarantined = true;
+        incident.quarantinedAt = now.toISOString();
+        incident.quarantineReason = `Failed ${incident.failures} consecutive scheduled runs (latest: ${result.timedOut ? 'timed out' : `exit ${exitCode}`})`;
+        entry.quarantined = true;
+      }
       if (!ok && incident && !incident.alerted && alertConfig?.on_task_failure !== false && (monitoringFailed || incident.failures >= 2)) {
         entry.alert = await alert({ plugin, command: task.command, slot, result, incident, hostname, projectRoot });
         incident.alerted = entry.alert.sent === true;
@@ -479,7 +519,10 @@ export async function runDuePluginTasks(options) {
 
     if (changed) {
       try {
-        await core.patchPluginRecord(plugin, { task_runs: runs, task_incidents: incidents, task_outcomes: outcomes });
+        await core.patchPluginRecord(plugin, {
+          task_runs: runs, task_incidents: incidents, task_outcomes: outcomes,
+          ...(taskNodesChanged ? { task_nodes: taskNodes } : {}),
+        });
       } catch (err) {
         core.logger.warn('plugin-tasks', `Could not update task runs for ${plugin.id}: ${err.message}`);
       }
@@ -503,7 +546,9 @@ export async function resumeScheduler(options = {}) {
   const { core, projectRoot = os.homedir(), now = new Date() } = options;
   const apply = options.apply === true;
   const latest = options.latest === true;
+  const reset = options.reset === true;
   const tasks = [];
+  const quarantined = [];
   let catchup = false;
   for (const plugin of core.discoverPlugins(projectRoot)) {
     if (!plugin.valid || !Array.isArray(plugin.manifest.tasks) || plugin.manifest.tasks.length === 0) continue;
@@ -514,6 +559,15 @@ export async function resumeScheduler(options = {}) {
     const runs = { ...(record?.task_runs || {}) };
     const incidents = { ...(record?.task_incidents || {}) };
     let changed = false;
+    for (const [cmd, inc] of Object.entries(incidents)) {
+      if (inc?.quarantined === true) {
+        quarantined.push({ plugin: plugin.id, command: cmd, failures: inc.failures || 0, reason: inc.quarantineReason || null, action: reset ? 'reset' : 'quarantined' });
+        if (apply && reset) {
+          delete incidents[cmd];
+          changed = true;
+        }
+      }
+    }
     for (const task of plugin.manifest.tasks) {
       let cron;
       try { cron = parseCron(task.schedule); } catch { continue; }
@@ -543,9 +597,9 @@ export async function resumeScheduler(options = {}) {
   }
   if (apply && latest && catchup) {
     const runs = await runDuePluginTasks({ core, projectRoot, now, missedSlots: 'latest' });
-    return { ok: true, applied: true, tasks, runs };
+    return { ok: true, applied: true, tasks, ...(quarantined.length ? { quarantined } : {}), runs };
   }
-  return { ok: true, applied: apply, tasks };
+  return { ok: true, applied: apply, tasks, ...(quarantined.length ? { quarantined } : {}) };
 }
 
 /** One log line per run; failures carry the reason and the output tail. */
@@ -571,7 +625,7 @@ export async function start(options = {}) {
     if (running) return;
     running = true;
     try {
-      for (const r of await runDuePluginTasks({ core, projectRoot, respectLoad: true, finops: options.finops ?? {} })) {
+      for (const r of await runDuePluginTasks({ core, projectRoot, respectLoad: true, autoPlace: options.autoPlace ?? true, finops: options.finops ?? {} })) {
         core.logger[r.ok ? 'info' : 'warn']('plugin-tasks', describeRun(r));
       }
     } catch (err) {

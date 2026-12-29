@@ -6,7 +6,7 @@ const SCREENS = [
 const escape = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const words = (value) => String(value ?? 'unknown').replaceAll('_', ' ').replaceAll('-', ' ');
 const date = (value) => value && Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString() : '— not recorded';
-const stateClass = (value) => ['error', 'failed', 'offline', 'unreachable', 'unauthorized'].includes(value) ? 'bad' : 'neutral';
+const stateClass = (value) => ['error', 'failed', 'offline', 'unreachable', 'unauthorized', 'quarantined', 'unplaced'].includes(value) ? 'bad' : 'neutral';
 
 /** Decode the host wrapper without turning command failures into inventory. */
 export function decodeInventory(result) {
@@ -146,6 +146,13 @@ export class AutomationsElement extends HTMLElement {
       selected?.focus();
     } else if (button.dataset.action === 'refresh') void this.refresh();
     else if (button.dataset.action === 'scope') { this.localOnly = !this.localOnly; void this.refresh(); }
+    else if (button.dataset.action === 'hygiene-apply') void this.runHygieneAction();
+    else if (button.dataset.action === 'filter-attention') {
+      this.filters.state = button.dataset.state || '';
+      this.selected = '';
+      this.screen = 'scheduled';
+      this.render();
+    }
     else if (button.dataset.action === 'inventory-json') this.toggleInventoryJson();
     else if (button.dataset.action === 'confirm-control') void this.executeControl(this.pendingControl?.index, true);
     else if (button.dataset.action === 'dismiss-control') { this.pendingControl = null; this.render(); }
@@ -193,6 +200,38 @@ export class AutomationsElement extends HTMLElement {
       this.feedback = `Action failed: ${error.message}`;
     }
     if (this.isConnected) this.render();
+  }
+
+  async runHygieneAction() {
+    this.feedback = 'Running automation hygiene…'; this.render();
+    const request = this.request;
+    try {
+      const result = await this.invoke('hygiene', ['--apply']);
+      if (request !== this.request || !this.isConnected) return;
+      if (result?.success === false || result?.code > 0 || result?.exitCode > 0) throw new Error(result.error || 'Hygiene failed');
+      await this.refresh();
+      if (this.isConnected) this.feedback = 'Hygiene applied; inventory refreshed';
+    } catch (error) {
+      if (request !== this.request || !this.isConnected) return;
+      this.feedback = `Hygiene failed: ${error.message}`;
+    }
+    if (this.isConnected) this.render();
+  }
+
+  renderNeedsAttention() {
+    if (this.phase !== 'ready') return '';
+    const all = this.records();
+    const unplaced = all.filter((item) => item.state === 'unplaced').length;
+    const quarantined = all.filter((item) => item.state === 'quarantined').length;
+    const failing = all.filter((item) => item.source === 'plugin-tasks' && item.last_run?.state === 'failed' && item.state !== 'quarantined').length;
+    if (!unplaced && !quarantined && !failing) return '';
+    const parts = [
+      unplaced ? `${unplaced} unplaced` : '',
+      quarantined ? `${quarantined} quarantined` : '',
+      failing ? `${failing} failing` : '',
+    ].filter(Boolean).join(' · ');
+    const canHygiene = !Array.isArray(this.host?.operations) || this.host.operations.includes('hygiene');
+    return `<div class="attention-bar" role="region" aria-label="Needs attention"><div><strong>Needs attention</strong><small>${escape(parts)}</small></div><div class="attention-actions">${unplaced ? `<button type="button" data-action="filter-attention" data-state="unplaced">Show unplaced</button>` : ''}${quarantined ? `<button type="button" data-action="filter-attention" data-state="quarantined">Show quarantined</button>` : ''}${canHygiene ? `<button type="button" class="refresh" data-action="hygiene-apply">Run hygiene</button>` : ''}</div></div>`;
   }
 
   renderFilters() {
@@ -268,11 +307,17 @@ export class AutomationsElement extends HTMLElement {
       .inventory-json .note { margin:4px 0 8px; }
       .inventory-json textarea { width:100%; resize:vertical; padding:8px; border:1px solid var(--automation-border); border-radius:5px; background:var(--automation-surface); color:var(--automation-text); font:12px/1.5 ui-monospace,monospace; }
       .inventory-json textarea:focus-visible { outline:3px solid var(--automation-focus); outline-offset:3px; }
+      .attention-bar { padding:10px 20px; background:var(--automation-surface); border-bottom:1px solid var(--automation-border); display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; }
+      .attention-bar strong { color:var(--automation-error); font-size:12px; }
+      .attention-actions { display:flex; gap:8px; flex-wrap:wrap; }
+      .attention-actions button { border:1px solid var(--automation-border); background:var(--automation-bg); border-radius:6px; padding:6px 12px; font-size:12px; }
+      .attention-actions button.refresh { border-color:var(--automation-accent); background:var(--automation-accent); color:var(--automation-bg); }
       :host { --automation-bg:var(--color-background,#181713); --automation-surface:var(--color-surface,#24221c); --automation-text:var(--color-text,#f4efe5); --automation-muted:var(--color-muted,#c5bca9); --automation-border:var(--color-border,#726652); --automation-accent:var(--color-primary,#f2bd63); --automation-error:var(--color-error,#ffb5a9); --automation-focus:var(--color-focus,#b8d9ff); display:block; color:var(--automation-text); font:var(--typography-body-font-size,14px)/1.45 var(--typography-body-font-family,system-ui,sans-serif); min-width:0; color-scheme:dark; }
       *,*::before,*::after { box-sizing:border-box; } button,select { font:inherit; color:inherit; min-height:44px; min-width:44px; } button { cursor:pointer; } button:disabled { cursor:wait; opacity:.6; } button:focus-visible,select:focus-visible { outline:3px solid var(--automation-focus); outline-offset:3px; } .workspace { border:1px solid var(--automation-border); border-radius:12px; background:var(--automation-bg); overflow:hidden; } .masthead { padding:20px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; } .brand { display:flex; gap:12px; align-items:center; flex:1; min-width:0; } svg { width:40px; height:40px; color:var(--automation-accent); flex:none; } h2,h3,p { margin:0; } h2 { font-size:20px; letter-spacing:-.03em; } h3 { font-size:15px; } .eyebrow { text-transform:uppercase; letter-spacing:.11em; font-size:10px; color:var(--automation-muted); margin-bottom:4px; } .subtle,small,.note { color:var(--automation-muted); } small { display:block; font-size:11px; margin-top:3px; overflow-wrap:anywhere; } .refresh { border:1px solid var(--automation-accent); background:var(--automation-accent); color:var(--automation-bg); border-radius:7px; padding:8px 14px; font-weight:700; } .status-line { padding:12px 20px; background:var(--automation-surface); border-block:1px solid var(--automation-border); display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; } .status-line strong { font-size:12px; font-weight:600; } .queue-depth.bad { color:var(--automation-error); font-weight:700; } .tabs { display:flex; padding:8px 12px 0; gap:4px; border-bottom:1px solid var(--automation-border); } .tabs button { flex:1; background:transparent; border:0; border-bottom:3px solid transparent; padding:10px 4px; color:var(--automation-muted); } .tabs button[aria-selected=true] { border-color:var(--automation-accent); color:var(--automation-text); font-weight:700; } .body { padding:16px; min-height:200px; animation:reveal .16s ease-out; } .filters { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; margin-bottom:16px; } label { font-size:11px; color:var(--automation-muted); display:grid; gap:4px; } select { width:100%; max-width:100%; background:var(--automation-surface); border:1px solid var(--automation-border); border-radius:5px; padding:6px; } .ledger { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; } .index,.detail,.node { min-width:0; } .index h3 { margin-bottom:8px; } ul { list-style:none; padding:0; margin:0; } .index ul { max-height:380px; overflow:auto; } .index li+li { margin-top:6px; } .index button { width:100%; display:flex; justify-content:space-between; gap:12px; align-items:center; text-align:left; padding:12px; background:transparent; border:1px solid var(--automation-border); border-radius:7px; } .index button[aria-pressed=true] { border-color:var(--automation-accent); background:var(--automation-surface); } strong { overflow-wrap:anywhere; } .state { display:inline-block; text-transform:none; font:11px/1.4 ui-monospace,monospace; border:1px solid var(--automation-border); border-radius:4px; padding:3px 6px; overflow-wrap:anywhere; } .bad { color:var(--automation-error); } .detail { border-left:2px solid var(--automation-accent); padding:0 0 0 16px; } .detail h3 { font-size:19px; margin-bottom:12px; overflow-wrap:anywhere; } dl { display:grid; grid-template-columns:minmax(80px,.7fr) minmax(0,1fr); gap:9px 12px; margin:0; } dt { color:var(--automation-muted); font-size:11px; } dd { margin:0; overflow-wrap:anywhere; font-size:12px; } .mono { font-family:ui-monospace,monospace; overflow-wrap:anywhere; font-size:11px; } .note { font-size:11px; margin-top:16px; } .count { font:11px ui-monospace,monospace; margin-left:4px; color:var(--automation-muted); } .node-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr)); gap:16px; } .node { border:1px solid var(--automation-border); border-radius:8px; padding:14px; } .node header { display:flex; justify-content:space-between; align-items:start; gap:12px; margin-bottom:4px; } .coverage { margin-top:12px; } .coverage li { border-top:1px solid var(--automation-border); padding:10px 0; } .coverage li>div { display:flex; justify-content:space-between; align-items:center; gap:12px; } .coverage strong { font-size:12px; } .coverage p { font-size:12px; margin-top:6px; } .audit li { display:flex; justify-content:space-between; gap:16px; padding:12px 0; border-bottom:1px solid var(--automation-border); } .audit li>div { min-width:0; } .audit li>div:last-child { text-align:right; } .audit { margin-top:12px; } .source-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px; } .source-actions button { border:1px solid var(--automation-accent); border-radius:5px; background:var(--automation-surface); padding:8px 12px; } .effect { display:block; font:10px ui-monospace,monospace; color:var(--automation-muted); } .footer { display:flex; align-items:center; justify-content:space-between; padding:8px 16px; gap:12px; border-top:1px solid var(--automation-border); } .footer button { background:transparent; border:0; color:var(--automation-muted); padding:8px; font-size:12px; } .feedback { font-size:12px; overflow-wrap:anywhere; } .empty { padding:26px 12px; } .empty p { color:var(--automation-muted); margin-top:8px; } @keyframes reveal { from { opacity:.65; } to { opacity:1; } } @media(max-width:600px) { .masthead { padding:16px; gap:10px; } .filters { grid-template-columns:repeat(2,minmax(0,1fr)); } .ledger { grid-template-columns:minmax(0,1fr); } .detail { border-left:0; border-top:2px solid var(--automation-accent); padding:16px 0 0; } .index ul { max-height:260px; } .status-line { padding:10px 16px; } .body { padding:12px; } h2 { font-size:18px; } } @media(prefers-reduced-motion:reduce) { .body { animation:none; } }
       </style>
       <div class="workspace"><header class="masthead"><div class="brand"><svg viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M4 20h9m0 0 7-11h12m-19 11 7 11h12M13 20h19" stroke="currentColor" stroke-width="2"/><circle cx="5" cy="20" r="3" fill="currentColor"/><path d="M30 6h6v6h-6zM30 17h6v6h-6zM30 28h6v6h-6z" stroke="currentColor" stroke-width="2"/></svg><div><p class="eyebrow">Triggers · sources · outcomes</p><h2>Automations</h2></div></div><button class="refresh" data-action="refresh" ${this.phase === 'loading' ? 'disabled' : ''}>Refresh</button></header>
       <div class="status-line"><div role="status" aria-live="polite"><strong class="${this.phase === 'error' ? 'bad' : ''}">${escape(status)} · ${this.localOnly ? 'This node' : 'Mesh'}</strong><small>${this.phase === 'ready' ? 'Checked' : 'Last attempt'} ${escape(date(this.phase === 'ready' ? this.inventory.checked_at : this.attemptedAt))}</small>${queueDepth}</div><button data-action="scope" ${this.phase === 'loading' ? 'disabled' : ''}>${this.localOnly ? 'Scan mesh' : 'Use this node'}</button></div>
+      ${this.renderNeedsAttention()}
       <nav class="tabs" role="tablist" aria-label="Automation views">${SCREENS.map((screen) => `<button id="tab-${screen.id}" role="tab" aria-controls="panel-${screen.id}" aria-selected="${this.screen === screen.id}" tabindex="${this.screen === screen.id ? '0' : '-1'}" data-screen="${screen.id}">${screen.label}</button>`).join('')}</nav>
       <div class="body" id="panel-${this.screen}" role="tabpanel" aria-labelledby="tab-${this.screen}" tabindex="0" aria-busy="${this.phase === 'loading'}">${content}</div>
       <footer class="footer"><span class="feedback" role="status">${escape(this.feedback || (this.phase === 'ready' ? 'Coverage determines completeness.' : 'No current inventory.'))}</span><button type="button" data-action="inventory-json" aria-expanded="${this.showInventoryJson}" aria-controls="inventory-json" ${this.inventory ? '' : 'disabled'}>${this.showInventoryJson ? 'Hide inventory JSON' : 'Select inventory JSON'}</button></footer>

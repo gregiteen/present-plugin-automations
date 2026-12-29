@@ -169,8 +169,8 @@ it('queue prune exposes owner failures and does not report success', async () =>
 });
 
 it('resume previews by default and delegates apply and latest to the scheduler owner', async () => {
-  expect(parseArgs(['resume'])).toEqual({ command: 'resume', apply: false, latest: false });
-  expect(parseArgs(['node', 'cli', 'automations', 'resume', '--apply', '--latest', '--json'])).toEqual({ command: 'resume', apply: true, latest: true });
+  expect(parseArgs(['resume'])).toEqual({ command: 'resume', apply: false, latest: false, reset: false });
+  expect(parseArgs(['node', 'cli', 'automations', 'resume', '--apply', '--latest', '--json'])).toEqual({ command: 'resume', apply: true, latest: true, reset: false });
   expect(() => parseArgs(['resume', '--bogus'])).toThrow('Unknown option');
   const resume = vi.fn(async (options) => ({ ok: true, applied: options.apply === true, tasks: [], core: options.core }));
   const core = { discoverPlugins: () => [] };

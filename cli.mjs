@@ -2,9 +2,11 @@ import { meshAutomationInventory, filterInventory } from './inventory.mjs';
 import { cancelAutomation, pruneQueues, SOURCES } from './adapters.mjs';
 import { spawnSync } from 'node:child_process';
 import { placeTasks } from './place.mjs';
+import { runHygiene } from './hygiene.mjs';
 import { manageBinding, RUN_ID } from './bindings.mjs';
 import { runScheduledDream } from './dream-schedule.mjs';
 import { loadCore, resumeScheduler } from './scheduler.mjs';
+import { readFinOpsPolicy, writeFinOpsPolicy, readFinOpsLedger } from './finops-governor.mjs';
 
 const bindingCommands = ['schedule', 'run', 'unschedule'];
 
@@ -20,15 +22,19 @@ Commands:
                         Preview by default; --apply cancels the planned tasks
   dream --all-brains   Run dream, including decay, for every brain on this node
                         Add --scheduled to advance the saved scheduled cycle
-  resume               Preview missed schedule slots and the planned resume action
-                        --apply advances stale markers past those slots (skips them)
+  resume               Preview missed schedule slots and quarantined tasks
+                        --apply skips missed slots; --latest runs one; --reset clears quarantine
+  hygiene              Audit unplaced, quarantined, failing and missed-slot automations
+                        Preview by default; --apply places unplaced tasks and skips missed slots
+                        Add --unschedule-quarantined with --apply to remove quarantined bindings
   schedule <command> --cron "<five fields>" [--timeout-ms <1000–585000>] [--reconcile <read-command>] [-- <command arguments>]
                                               Schedule a registered command in this workspace
   run <command|binding-id>                    Run a scheduled command now
   unschedule <command|binding-id>             Remove a schedule and keep its command
   place <plugin> [--node <hostname|self> | --off] [--task "<command>"]
                        Choose the mesh node that runs a plugin's selected-node tasks
-                       Defaults to the cloud mesh node; --off leaves them unplaced
+                       Defaults to the cloud mesh node; --off disables placement explicitly
+  policy [show|set]    Inspect or update the FinOps / harness / model policy for scheduled LLM automations
 
 Options:
   --local              Inspect this node only (also used by authenticated peers)
@@ -90,13 +96,55 @@ export function parseArgs(argv) {
     return result;
   }
   if (command === 'resume') {
-    const result = { command, apply: false, latest: false };
+    const result = { command, apply: false, latest: false, reset: false };
     while (args.length) {
       const flag = args.shift();
       if (flag === '--json') continue;
       if (flag === '--apply') { result.apply = true; continue; }
       if (flag === '--latest') { result.latest = true; continue; }
+      if (flag === '--reset') { result.reset = true; continue; }
       throw new Error(`Unknown option: ${flag}`);
+    }
+    return result;
+  }
+  if (command === 'hygiene') {
+    const result = { command, apply: false, node: null, unscheduleQuarantined: false };
+    while (args.length) {
+      const flag = args.shift();
+      if (flag === '--json') continue;
+      if (flag === '--apply') { result.apply = true; continue; }
+      if (flag === '--unschedule-quarantined') { result.unscheduleQuarantined = true; continue; }
+      if (flag === '--node') {
+        const value = args.shift();
+        if (!value || value.startsWith('--')) throw new Error('Missing value for --node');
+        if (result.node !== null) throw new Error('Duplicate option: --node');
+        result.node = value;
+        continue;
+      }
+      throw new Error(`Unknown option: ${flag}`);
+    }
+    if (result.unscheduleQuarantined && !result.apply) throw new Error('--unschedule-quarantined requires --apply');
+    return result;
+  }
+  if (command === 'policy') {
+    const subcommand = !args.length || args[0].startsWith('--') ? 'show' : args.shift();
+    if (!['show', 'set'].includes(subcommand)) throw new Error(`policy supports only: show, set (not ${subcommand})`);
+    const result = { command, subcommand, patch: {} };
+    while (args.length) {
+      const flag = args.shift();
+      if (flag === '--json') continue;
+      if (subcommand !== 'set') throw new Error(`Unknown option: ${flag}`);
+      const value = args.shift();
+      if (value === undefined || value.startsWith('--')) throw new Error(`Missing value for ${flag}`);
+      if (flag === '--enabled') {
+        if (!['true', 'false'].includes(value)) throw new Error('--enabled requires true or false');
+        result.patch.llmBackgroundEnabled = value === 'true';
+      } else if (flag === '--harness') result.patch.harness = value;
+      else if (flag === '--model') result.patch.model = value;
+      else if (flag === '--max-daily') result.patch.maxDailyLlmRuns = Number(value);
+      else if (flag === '--max-hourly') result.patch.maxHourlyLlmRuns = Number(value);
+      else if (flag === '--min-quota') result.patch.minAgyQuotaPercent = Number(value);
+      else throw new Error(`Unknown option: ${flag}`);
     }
     return result;
   }
@@ -189,6 +237,15 @@ export function runDream(spawn = spawnSync) {
 export async function run(argv = [], dependencies = {}) {
   const parsed = parseArgs(argv), write = dependencies.write || (output => process.stdout.write(output));
   if (parsed.help) { write(`${HELP}\n`); return; }
+  if (parsed.command === 'policy') {
+    const policy = parsed.subcommand === 'set'
+      ? writeFinOpsPolicy(parsed.patch, dependencies.policyPath)
+      : readFinOpsPolicy(dependencies.policyPath);
+    const ledger = readFinOpsLedger(dependencies.ledgerPath);
+    const result = { ok: true, policy, ledgerRuns48h: ledger.runs.length, activeCooldowns: Object.keys(ledger.cooldowns || {}).length };
+    write(`${JSON.stringify(result)}\n`);
+    return result;
+  }
   if (parsed.command === 'dream') {
     const result = parsed.scheduled
       ? await (dependencies.scheduledDream || runScheduledDream)(dependencies.packageRoot || process.env.TR_PACKAGE_ROOT)
@@ -210,7 +267,16 @@ export async function run(argv = [], dependencies = {}) {
     const core = dependencies.core || await (dependencies.loadCore || loadCore)(root);
     const result = await (dependencies.resume || resumeScheduler)({
       core, projectRoot: dependencies.projectRoot || process.env.TR_PROJECT_ROOT || undefined,
-      apply: parsed.apply, latest: parsed.latest,
+      apply: parsed.apply, latest: parsed.latest, reset: parsed.reset,
+    });
+    write(`${JSON.stringify(result)}\n`);
+    if (result.ok !== true) (dependencies.setExitCode || (code => { process.exitCode = code; }))(1);
+    return result;
+  }
+  if (parsed.command === 'hygiene') {
+    const result = await (dependencies.hygiene || runHygiene)(root, {
+      apply: parsed.apply, node: parsed.node, unscheduleQuarantined: parsed.unscheduleQuarantined,
+      projectRoot: dependencies.projectRoot || process.env.TR_PROJECT_ROOT || undefined,
     });
     write(`${JSON.stringify(result)}\n`);
     if (result.ok !== true) (dependencies.setExitCode || (code => { process.exitCode = code; }))(1);

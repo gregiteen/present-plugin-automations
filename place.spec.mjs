@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { parseArgs } from './cli.mjs';
-import { DEFAULT_AUTOMATIONS_NODE, placeTasks } from './place.mjs';
+import { DEFAULT_AUTOMATIONS_NODE, PLACEMENT_OFF, placeTasks } from './place.mjs';
 
 function fakeCore({ record = null } = {}) {
   const state = { record, patches: [] };
@@ -40,10 +40,15 @@ it('places one task, keeps others, and writes nothing when unchanged', async () 
   expect(state.patches).toHaveLength(1);
 });
 
-it('removes a placement with off', async () => {
+it('persists explicit off sentinel instead of deleting the placement key', async () => {
   const { state, load } = fakeCore({ record: { task_nodes: { maintenance: 'a', 'alerts check': 'a' } } });
-  await placeTasks('/core', { plugin: 'meta-harness', task: 'maintenance', off: true }, { load });
-  expect(state.record.task_nodes).toEqual({ 'alerts check': 'a' });
+  const result = await placeTasks('/core', { plugin: 'meta-harness', task: 'maintenance', off: true }, { load });
+  expect(state.record.task_nodes).toEqual({ maintenance: PLACEMENT_OFF, 'alerts check': 'a' });
+  expect(result.changed).toEqual(['maintenance']);
+  // Re-placing overwrites the off sentinel.
+  const replaced = await placeTasks('/core', { plugin: 'meta-harness', task: 'maintenance', node: 'macmini.mesh.test' }, { load });
+  expect(state.record.task_nodes.maintenance).toBe('macmini.mesh.test');
+  expect(replaced.changed).toEqual(['maintenance']);
 });
 
 it('refuses unknown plugins, tasks and nodes without writing', async () => {

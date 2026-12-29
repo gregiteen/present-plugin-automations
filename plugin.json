@@ -2,9 +2,9 @@
   "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
   "id": "automations",
   "name": "Automations",
-  "version": "1.4.20",
+  "version": "1.4.21",
   "description": "Run scheduled plugin tasks and inspect automation sources, triggers, observed outcomes and coverage across the mesh.",
-  "author": "Total Recall",
+  "author": "Present",
   "license": "MIT",
   "reuse": {
     "commands": [
@@ -23,7 +23,7 @@
       "List scheduled tasks and automations across the mesh",
       "Check an automation's real outcome",
       "Cancel a pending local task",
-      "Schedule or run a composed Total Recall command"
+      "Schedule or run a composed Present command"
     ],
     "owned_commands": [
       {
@@ -86,7 +86,7 @@
       },
       {
         "name": "resume",
-        "description": "Preview missed schedule slots and the planned resume action; --apply advances stale markers past them and --latest runs the latest missed slot once",
+        "description": "Preview missed schedule slots and quarantined tasks; --apply skips missed slots, --latest runs one, --reset clears quarantine",
         "timeout_ms": 600000,
         "effect": "write",
         "output": "json",
@@ -101,6 +101,39 @@
             "name": "latest",
             "flag": "--latest",
             "label": "Run the latest missed slot once instead of skipping it",
+            "type": "boolean"
+          },
+          {
+            "name": "reset",
+            "flag": "--reset",
+            "label": "Clear quarantined failure incidents (with --apply)",
+            "type": "boolean"
+          }
+        ]
+      },
+      {
+        "name": "hygiene",
+        "description": "Audit unplaced, quarantined, failing and missed-slot automations; --apply places unplaced tasks and skips missed slots",
+        "timeout_ms": 60000,
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "apply",
+            "flag": "--apply",
+            "label": "Apply safe hygiene repairs",
+            "type": "boolean"
+          },
+          {
+            "name": "node",
+            "flag": "--node",
+            "label": "Target mesh node for unplaced tasks (default: cloud)",
+            "type": "string"
+          },
+          {
+            "name": "unscheduleQuarantined",
+            "flag": "--unschedule-quarantined",
+            "label": "Unschedule quarantined composed bindings (requires --apply)",
             "type": "boolean"
           }
         ]
@@ -231,6 +264,56 @@
             "label": "Remove the placement"
           }
         ]
+      },
+      {
+        "name": "policy",
+        "description": "Inspect or update the FinOps, harness, and model policy for scheduled LLM automations",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "action",
+            "label": "show or set",
+            "type": "string",
+            "positional": true
+          },
+          {
+            "name": "enabled",
+            "flag": "--enabled",
+            "type": "string",
+            "label": "Enable or pause LLM background runs (true|false)"
+          },
+          {
+            "name": "harness",
+            "flag": "--harness",
+            "type": "string",
+            "label": "Default automation harness (e.g. agy)"
+          },
+          {
+            "name": "model",
+            "flag": "--model",
+            "type": "string",
+            "label": "Default automation model (e.g. gemini-helium-low)"
+          },
+          {
+            "name": "maxDaily",
+            "flag": "--max-daily",
+            "type": "number",
+            "label": "Maximum daily LLM automation runs"
+          },
+          {
+            "name": "maxHourly",
+            "flag": "--max-hourly",
+            "type": "number",
+            "label": "Maximum hourly LLM automation runs"
+          },
+          {
+            "name": "minQuota",
+            "flag": "--min-quota",
+            "type": "number",
+            "label": "Minimum agy quota remaining percent"
+          }
+        ]
       }
     ]
   },
@@ -241,6 +324,13 @@
       "command": "dream --all-brains --scheduled",
       "placement": "per-node",
       "cost_tier": "local"
+    },
+    {
+      "intent": "Auto-place unplaced selected-node tasks and skip stale missed slots",
+      "schedule": "15 4 * * 0",
+      "command": "hygiene --apply --json",
+      "placement": "selected-node",
+      "cost_tier": "zero"
     }
   ],
   "runtime": {

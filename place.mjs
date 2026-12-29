@@ -4,10 +4,14 @@
  * The placement is `task_nodes[<task command>]` in the plugin's own record, which the scheduler
  * reads (scheduler.mjs: a selected-node task runs only on the node named there). Core's plugin
  * store owns the record; this module validates the request and writes only that one field.
+ *
+ * `--off` writes the explicit `'off'` sentinel instead of deleting the key so the scheduler
+ * and inventory can distinguish operator-disabled tasks from newly installed unplaced tasks.
  */
 import { coreModule } from './adapters.mjs';
 
 export const DEFAULT_AUTOMATIONS_NODE = 'cloud';
+export const PLACEMENT_OFF = 'off';
 
 export async function placeTasks(root, { plugin: pluginId, task = null, node = null, off = false }, { load = name => coreModule(root, name), cwd = process.cwd() } = {}) {
   const [loader, store, mesh] = await Promise.all([load('plugin-loader'), load('plugin-store'), load('mesh')]);
@@ -30,7 +34,7 @@ export async function placeTasks(root, { plugin: pluginId, task = null, node = n
   const before = { ...(record?.task_nodes || {}) };
   const after = { ...before };
   for (const entry of targets) {
-    if (off) delete after[entry.command];
+    if (off) after[entry.command] = PLACEMENT_OFF;
     else after[entry.command] = hostname;
   }
   const changed = targets.map(entry => entry.command).filter(command => before[command] !== after[command]);

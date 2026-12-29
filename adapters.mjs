@@ -154,18 +154,31 @@ export function automation(ctx, source, key, data) {
 }
 export function scheduledTasks(plugins = [], ctx = { node_id: 'local' }) {
   return plugins.flatMap(plugin => (Array.isArray(plugin.tasks) ? plugin.tasks : []).map(task => {
-    const selected_node = typeof plugin.task_nodes?.[task.command] === 'string' ? plugin.task_nodes[task.command].trim() || null : null;
+    const rawSelected = typeof plugin.task_nodes?.[task.command] === 'string' ? plugin.task_nodes[task.command].trim() : '';
+    const isOff = rawSelected === 'off';
+    const selected_node = !isOff && rawSelected ? rawSelected : null;
     const placement_state = task.placement !== 'selected-node' ? 'per-node'
-      : !Object.hasOwn(plugin, 'task_nodes') ? 'unknown' : selected_node ? 'selected' : 'unplaced';
+      : !Object.hasOwn(plugin, 'task_nodes') ? 'unknown'
+        : isOff ? 'disabled-by-operator'
+          : selected_node ? 'selected' : 'unplaced';
+    const incident = plugin.task_incidents?.[task.command] || null;
+    const quarantined = incident?.quarantined === true;
+    const state = plugin.valid === false ? 'invalid'
+      : plugin.activation?.enabled === false ? 'disabled'
+        : placement_state === 'disabled-by-operator' ? 'disabled-by-operator'
+          : placement_state === 'unplaced' ? 'unplaced'
+            : quarantined ? 'quarantined' : 'declared';
     return automation(ctx, 'plugin-tasks', `${plugin.id}:${task.command}`, {
       name: text(task.intent || `${plugin.name || plugin.id} · ${task.command}`), origin: `plugin:${plugin.id}`,
       plugin_id: plugin.id, plugin_name: plugin.name, command: task.command, intent: text(task.intent), schedule: task.schedule,
       trigger: { kind: 'cron', summary: text(task.schedule) }, placement: task.placement || 'per-node',
       selected_node, placement_state,
-      enabled: plugin.activation?.enabled ?? null, state: plugin.valid === false ? 'invalid' : plugin.activation?.enabled === false ? 'disabled' : placement_state === 'unplaced' ? 'unplaced' : 'declared',
-      runner_available: placement_state === 'unplaced' ? false : null,
+      enabled: plugin.activation?.enabled ?? null, state,
+      runner_available: placement_state === 'unplaced' || placement_state === 'disabled-by-operator' || quarantined ? false : null,
       valid: plugin.valid, last_handled_slot: task.last_run || null,
       last_handled_outcome: task.last_run ? { slot: task.last_run, state: 'unknown' } : null,
+      ...(quarantined ? { quarantined: true, quarantine_reason: text(incident.quarantineReason || 'Consecutive scheduled failures') } : {}),
+      ...(incident?.failures > 0 ? { consecutive_failures: incident.failures } : {}),
       ...(task.binding_id ? { binding_id: task.binding_id, composed_command: task.composed_command } : {}),
     });
   }));
@@ -270,7 +283,7 @@ export async function sourceAdapters(ctx) {
         const record = store.readPluginRecord(plugin);
         return { id: plugin.id, name: plugin.manifest.name, valid: plugin.valid,
           activation: pluginActivation(plugin, { projectRoot: ctx.projectRoot }),
-          task_nodes: record?.task_nodes || {}, task_outcomes: record?.task_outcomes || {}, tasks: plugin.manifest.tasks.map(task => ({
+          task_nodes: record?.task_nodes || {}, task_outcomes: record?.task_outcomes || {}, task_incidents: record?.task_incidents || {}, tasks: plugin.manifest.tasks.map(task => ({
             ...task, last_run: record?.task_runs?.[task.command] ?? null,
           })) };
       });

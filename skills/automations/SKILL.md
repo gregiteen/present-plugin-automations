@@ -1,7 +1,7 @@
 ---
 name: automations
 description: "Run scheduled plugin tasks and inspect automation sources, triggers, observed outcomes and coverage across the mesh."
-version: 1.4.20
+version: 1.4.21
 repo_scoped: false
 ---
 
@@ -19,7 +19,7 @@ A scheduled slot that the scheduler reaches more than 15 minutes late is histori
 
 ## When to Use
 
-Use the `automations` Total Recall plugin (`total-recall automations`) instead of ad-hoc scripts or raw commands whenever working on automations tasks.
+Use the `automations` Present plugin (`total-recall automations`) instead of ad-hoc scripts or raw commands whenever working on automations tasks.
 
 ## Commands
 
