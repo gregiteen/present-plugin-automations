@@ -2,7 +2,7 @@
 
 [Quick start and local verification](docs/QUICKSTART.md)
 
-Inspect automation sources, triggers, observed outcomes and source coverage across the Total Recall mesh. Composable CLI remains the owner of reusable commands; a command definition is labelled as a manual definition until an explicit automation binding exists.
+Inspect automation sources, triggers, observed outcomes and source coverage across the Present mesh. Composable CLI remains the owner of reusable commands; a command definition is labelled as a manual definition until an explicit automation binding exists.
 
 ```
 total-recall automations --help
@@ -40,7 +40,7 @@ Durable queue hygiene belongs to Core, which owns the queue files. `automations 
 
 ## Scheduled plugin tasks
 
-This plugin runs the `tasks` every plugin declares in its manifest. Total Recall core has no scheduler of its own: the daemon starts this plugin's `scheduler` module through `runtime.daemon`, and it ships bundled with Total Recall.
+This plugin runs the `tasks` every plugin declares in its manifest. Present core has no scheduler of its own: the daemon starts this plugin's `scheduler` module through `runtime.daemon`, and it ships bundled with Present.
 
 - `command` is a subcommand followed by its arguments, so `cleanup --auto --json` runs `cleanup` with `--auto --json`.
 - The timeout is the task's `timeout_ms`, else the subcommand's declared `timeout_ms`, else 60 seconds.
@@ -69,9 +69,9 @@ digest, scope and arguments before approving an updated binding.
 
 ## Installation and ownership
 
-Use `total-recall plugin install <path-to-this-checkout>` for your own Total Recall workflow. Credentials belong to shared auth. The plugin id and CLI command are `automations`. The package name is `tr-plugin-automations`. The GitHub repository name and folder name change separately.
+Use `total-recall plugin install <path-to-this-checkout>` for your own Present workflow. Credentials belong to shared auth. The plugin id and CLI command are `automations`. The package name is `tr-plugin-automations`. The GitHub repository name and folder name change separately.
 
-For an application you ship, `total-recall plugin vendor <path-to-this-checkout>` selects the declared capability. Its `collectSources` export takes explicit source adapters and configuration. The Total Recall CLI wrapper, scheduler and platform accounts are host dependencies.
+For an application you ship, `total-recall plugin vendor <path-to-this-checkout>` selects the declared capability. Its `collectSources` export takes explicit source adapters and configuration. The Present CLI wrapper, scheduler and platform accounts are host dependencies.
 
 ## Dream and decay
 
