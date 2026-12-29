@@ -197,8 +197,8 @@ importers:
         specifier: ^29.1.1
         version: 29.1.1
       total-recall-brain:
-        specifier: 3.52.41
-        version: 3.52.41(c310b5c44117bda0c2d18e0f1b2855af)
+        specifier: 3.52.46
+        version: 3.52.46(c310b5c44117bda0c2d18e0f1b2855af)
       vitest:
         specifier: ^4.1.10
         version: 4.1.11(@opentelemetry/api@1.10.0)(jsdom@29.1.1)(vite@8.3.4(yaml@2.9.1))
@@ -2333,8 +2333,8 @@ packages:
     resolution: {integrity: sha512-o5sSPKEkg/DIQNmH43V0/uerLrpzVedkUh8tGNvaeXpfpuwjKenlSox/2O/BTlZUtEe+JG7s5YhEz608PlAHRA==}
     engines: {node: '>=0.6'}
 
-  total-recall-brain@3.52.41:
-    resolution: {integrity: sha512-bWfALttKpIrRMexXi4eyWCniT5VXQ7WT9GdNWylEfTDeTf6XKRb7gkJcxTqMGzfDHUdfMnThzvqpeJEDWmuU6w==}
+  total-recall-brain@3.52.46:
+    resolution: {integrity: sha512-YgrZoaatzSRRtviBAsm91cDXhoZ/t3YKanQg/n1CpnyOMDG68Wm0kVFrv/b+t2V/M84t8qdef2UhGlZCQkxtTA==}
     hasBin: true
 
   tough-cookie@6.0.2:
@@ -4861,7 +4861,7 @@ snapshots:
 
   toidentifier@1.0.1: {}
 
-  total-recall-brain@3.52.41(c310b5c44117bda0c2d18e0f1b2855af):
+  total-recall-brain@3.52.46(c310b5c44117bda0c2d18e0f1b2855af):
     dependencies:
       '@gregiteen/ssss-cli': 0.18.0
       '@simplewebauthn/server': 13.3.3
