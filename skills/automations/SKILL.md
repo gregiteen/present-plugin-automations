@@ -36,6 +36,7 @@ total-recall automations cancel  # Cancel one pending local durable task through
 total-recall automations schedule <command> --cron "0 9 * * 1"
 total-recall automations run <command-or-binding-id>
 total-recall automations unschedule <command-or-binding-id>
+total-recall automations place  # Inspect or update scheduled task node placement
 ```
 
 Do not create a plugin for a single automation. When an existing plugin can own
