@@ -1,7 +1,7 @@
 ---
 name: automations
 description: "Run scheduled plugin tasks and inspect automation sources, triggers, observed outcomes and coverage across the mesh."
-version: 1.4.21
+version: 1.4.22
 repo_scoped: false
 ---
 
