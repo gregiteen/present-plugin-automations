@@ -89,3 +89,5 @@ This plugin owns: `(crontab\s+-l\b|launchctl\s+list\b)`.
 Never schedule a payment, credit purchase or wallet action without an explicit approved payment policy and a verified provider-owned operation. Enforce merchant, account, amount and fee limits, idempotency and revocation. Stop on an uncertain payment outcome instead of retrying it.
 
 Payment ownership is provider-independent: the Payments plugin owns purchase requests, policy, approval orchestration and settlement state. Provider-specific execution stays with that provider's owner, Auth retains grants, Accounting retains evidence, and AI Models requests replenishment. Automations schedules only explicitly approved policy; it does not own payment decisions or execute purchases.
+
+Native owner brand: the manifest declares the original static amber cascade at `ui/logo.svg` for the automation control ledger.

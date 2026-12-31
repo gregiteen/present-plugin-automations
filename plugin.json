@@ -402,7 +402,8 @@
     "name": "Automations",
     "color": "#f2bd63",
     "badge": "Source coverage",
-    "font": "space-grotesk"
+    "font": "space-grotesk",
+    "logo": "ui/logo.svg"
   },
   "status": {
     "command": "status",
