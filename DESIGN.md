@@ -1,22 +1,22 @@
 ---
 version: alpha
 name: Automation Control Ledger
-description: A dark operations ledger that keeps scheduling, source coverage and observed runs visually separate.
+description: Gray glass operations ledger with amber identity, separating scheduling, source coverage and observed runs.
 colors:
   primary: "#f2bd63"
-  background: "#181713"
-  surface: "#24221c"
-  text: "#f4efe5"
-  muted: "#c5bca9"
-  border: "#726652"
+  background: "#42464a"
+  surface: "#4c4d49"
+  text: "#eae7df"
+  muted: "#d4d0c2"
+  border: "#747068"
   success: "#a8d5b0"
   error: "#ffb5a9"
   focus: "#b8d9ff"
 typography:
   body: { fontFamily: "system-ui, sans-serif", fontSize: 14px, lineHeight: 1.45 }
   label: { fontFamily: "ui-monospace, monospace", fontSize: 12px, fontWeight: 700 }
-spacing: { sm: 8px, md: 16px, touch: 44px }
-rounded: { md: 8px }
+spacing: { sm: 8px, md: 16px, touch: 48px }
+rounded: { md: 14px }
 components:
   ledger-note:
     backgroundColor: "{colors.surface}"
@@ -41,9 +41,9 @@ The first visible line states whether inventory is unchecked, loading, complete,
 The selected record shows trigger, enabled state, runner availability, source, placement and origin independently. Unknown values include a reason. Failed reads clear current inventory. Unsupported sources and unavailable nodes remain visible. Counts derive only from returned records and cannot imply coverage completeness.
 
 ## Interaction and safety
-Read through the authenticated host bridge inside the sandbox. Load this node first and switch to mesh inventory through an explicit scope control. Reject failed wrappers and malformed inventory. A latest-request counter prevents stale refreshes overwriting newer results. Disconnect invalidates pending work; reconnect reuses its shadow root and selected tab.
+Native Present Home reads only through the typed owner Automations service, bound to verified host-local global scope and the signed dashboard owner session. No generic native inventory operation exists. Raw list, activity, status and show are private CLI results; this owner-native endpoint omits raw origins, commands, account details, receipts, peer records and action payloads. Denied, unavailable or changing scope clears inventory immediately and never falls back. A separately authorized legacy host may use explicitly granted source actions and inventory; no default grant is assumed. Reject malformed inventory. Disconnect invalidates pending work; reconnect rebinds theme and scope subscriptions.
 
-Every control is at least 44px, with visible focus. Tabs support arrow/Home/End navigation and maintain selected-screen state. Filters have labels; loading/errors use a live region. Layout becomes one column under 600px; text wraps safely. State change motion is a short content reveal; reduced motion removes it. Copy feedback follows actual clipboard completion. Source-advertised write controls state their target and require confirmation; arbitrary commands and credential inputs are absent.
+Share Present's gray glass stage, object, raised, ink, muted and border tokens plus glass opacity/depth/radius/motion. Retain amber identity; light and dark surfaces blend toward gray, rather than black or stark white. Every control is at least 48px, rounded rectangular (14px maximum radius), with visible focus. Tabs support arrow/Home/End, filters have labels, loading/errors use a live region. Compact phone layout uses two-column filters, and the ledger becomes one column under 600px. Right-click, Shift+F10 and long-press offer source-action review only for an actual host-advertised operation; no execution on opening. Reduced motion removes content reveal and button transitions. Native read-only scope has no mesh scan, JSON dump, Run tab or write control. Source-advertised write controls in the explicitly authorized legacy bridge require confirmation; arbitrary commands and credential inputs are absent.
 
 ## Verification
 Use real dark host tokens, then inspect at 360, 768 and 1280px. Test unchecked/loading/partial/failed/empty states, malformed/auth-rejected requests, escaping, request races, reconnect, tab keyboard behavior and clipboard rejection. Tests use explicit fixtures; the shipped component has no fixtures or seed state. Live source authenticity is a separate backend verification obligation.

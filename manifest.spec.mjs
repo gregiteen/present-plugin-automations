@@ -13,6 +13,9 @@ it('declares the Automations identity and keeps the owned-command gate', () => {
   expect(manifest.gate.owned_commands).toEqual([{ pattern: '(crontab\\s+-l\\b|launchctl\\s+list\\b)', use: 'total-recall automations list --json' }]);
   expect(manifest.ui.elements.map(element => element.tag)).toEqual(['tr-automations']);
   expect(manifest.ui.home).toBe('automations');
+  expect(manifest.ui.elements[0].props.host).toMatchObject({type:'object', required:true});
+  expect(manifest.native_home_reads).toEqual([]);
+  for (const name of ['list','activity','status','show']) expect(manifest.cli.subcommands.find(c=>c.name===name)).toMatchObject({effect:'read',sensitive_output:true});
   expect(manifest.card_face).toBeUndefined();
   expect(HELP).toContain('Usage: total-recall automations');
 });
@@ -30,7 +33,7 @@ it('schedules one dream task per node and keeps decay within dream', () => {
   expect(cronMatches(parseCron(task.schedule), new Date(2026, 10, 9, 3, 41))).toBe(false);
   expect(taskTimeoutMs(task, manifest)).toBe(600000); // the host caps plugin commands at 10 minutes
   expect(manifest.cli.subcommands.find(command => command.name === 'dream')).toMatchObject({ effect: 'write', output: 'json' });
-  expect(manifest.runtime).toEqual({ modules: { scheduler: 'scheduler.mjs' }, daemon: ['scheduler'] });
+  expect(manifest.runtime).toEqual({ routers: ['./home-inventory-native-router.mjs'], modules: { scheduler: 'scheduler.mjs' }, daemon: ['scheduler'] });
 });
 
 it('passes the installer validation from Total Recall core', async () => {

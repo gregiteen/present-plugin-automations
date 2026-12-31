@@ -20,7 +20,7 @@ const fixture = (name = 'Refresh research') => ({
 const ready = async (element) => vi.waitFor(() => expect(element.phase).toBe('ready'));
 const mount = (run = vi.fn(async () => ({ success: true, output: JSON.stringify(fixture()) })), tag = 'tr-automations') => {
   const element = document.createElement(tag);
-  element.host = { run }; document.body.append(element); return element;
+  element.host = { run, operations:['list','show','status','cancel','hygiene'] }; document.body.append(element); return element;
 };
 afterEach(() => { document.body.replaceChildren(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
@@ -200,6 +200,41 @@ describe('Automations control ledger', () => {
     await element.executeControl(0);
     expect(element.shadowRoot.textContent).toContain('Action unavailable for this access level');
     expect(element.host.run).toHaveBeenCalledTimes(1);
+  });
+
+  it('uses only the typed owner read in resolved local/global scope and clears data on scope changes', async () => {
+    const element=document.createElement('tr-automations'), listeners=new Set();
+    const scope={status:'ready',view:{node:{local:true,online:true,id:'fixture-node'},workspace:{id:'global'},account:'operator'}};
+    const data={...fixture(),nodes:[{...fixture().nodes[0],node_id:'host-local',self:true,automations:fixture().nodes[0].automations.map(row=>({...row,actions:[]}))}]};
+    const run=vi.fn(),owner=vi.fn(async()=>data);
+    const host={get scope(){return scope},onScopeChange(fn){listeners.add(fn);return()=>listeners.delete(fn)},run,automationsInventory:owner,surface:{theme:()=>({darkMode:true})}};
+    element.host=host;document.body.append(element);await ready(element);
+    expect(element.getAttribute('data-theme')).toBe('dark');
+    expect(owner).toHaveBeenCalledTimes(1);expect(run).not.toHaveBeenCalled();
+    expect(element.shadowRoot.querySelector('[data-action=scope]')).toBeNull();
+    expect(element.shadowRoot.querySelector('[data-action=inventory-json]')).toBeNull();
+    expect(element.shadowRoot.querySelector('[data-screen=run]')).toBeNull();
+    scope.view={node:{local:false},workspace:{id:'global'}};
+    for(const fn of listeners)fn(scope);
+    expect(element.inventory).toBeNull();expect(element.phase).toBe('error');
+    expect(owner).toHaveBeenCalledTimes(1);expect(run).not.toHaveBeenCalled();
+  });
+  it('fails closed when typed owner callback is absent, without calling generic list', async()=>{
+    const element=document.createElement('tr-automations'),run=vi.fn();
+    element.host={scope:{status:'ready',view:{node:{local:true,online:true,id:'fixture-node'},workspace:{id:'global'},account:'operator'}},onScopeChange:()=>()=>{},run};
+    document.body.append(element);expect(element.phase).toBe('error');expect(run).not.toHaveBeenCalled();
+  });
+  it('offers context review only for explicitly advertised owner operations and never executes on opening',async()=>{
+    const element=mount();await ready(element);
+    const row=()=>element.shadowRoot.querySelector('[data-record]');
+    row().dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    expect(element.shadowRoot.querySelector('[data-action=context-controls]')).not.toBeNull();
+    expect(element.host.run).toHaveBeenCalledTimes(1);
+    element.shadowRoot.querySelector('[data-action=context-controls]').click();
+    expect(element.screen).toBe('run');expect(element.host.run).toHaveBeenCalledTimes(1);
+    element.host.operations=['list'];element.selectScreen('scheduled');
+    row().dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}));
+    expect(element.shadowRoot.querySelector('[data-action=context-controls]')).toBeNull();
   });
 
   it('invalidates write confirmation after record filters change', async () => {

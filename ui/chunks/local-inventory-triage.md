@@ -9,9 +9,8 @@ intents: [why is an automation missing locally, check local automation inventory
 surfaces: [page]
 panel: automations
 operations: [list, status]
-data: ["list:/complete", "list:/nodes/0/self", "list:/nodes/0/coverage/0/source", "list:/nodes/0/coverage/0/status"]
 ---
 <section data-design-component="ledger-note">
   <h2>Start with local source coverage</h2>
-  <p>Switch the ledger to this machine. Check whether the automation's source was read before looking elsewhere or deciding that its record is absent.</p>
+  <p>The signed owner ledger shows local source coverage. Check whether the source was read before deciding that a record is absent. Use the owning CLI for other authorized nodes.</p>
 </section>

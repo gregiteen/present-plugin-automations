@@ -70,11 +70,15 @@ code and the redacted failure details.
 `dream --all-brains --scheduled` advances the saved nightly cycle in bounded
 slices. Completed brains are checkpointed and each failed brain gets one retry.
 
-Use `activity` for Home refreshes. It exposes source coverage, current jobs,
+Use `activity` for authorized owner-internal refreshes. It exposes source coverage, current jobs,
 recent managed outcomes and scheduler receipts. Use the full `list` and
 `show` commands to inspect durable queue rows and older schedule outcomes.
 The retry parent remains a queue record. The worker has its own exact job
 receipt. Coverage stays partial when an older peer cannot return a source.
+
+## Native Home scope and owner reads
+
+Raw `list`, `activity`, `status` and `show` output is sensitive and must not run through the generic native Home scoped CLI reader. The typed `automationsInventory()` host callback reads only the fixed local-global owner projection through `POST /api/automations/home-inventory`, with verified signed dashboard owner cookie and same-origin request. No selector, query, direct generic fallback or action is accepted. Other scopes remain unavailable, and stale results are cleared on selection changes. The response omits private commands, origins, account fields, receipts and executable actions; owner CLI continues to own actions and raw inventory.
 
 ## Owned Raw Commands
 

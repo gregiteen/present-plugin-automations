@@ -19,6 +19,8 @@
     "README.md",
     "LICENSE",
     "inventory.mjs",
+    "home-inventory.mjs",
+    "home-inventory-native-router.mjs",
     "adapters.mjs",
     "bindings.mjs",
     "diagnostics.mjs",

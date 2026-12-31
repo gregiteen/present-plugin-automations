@@ -32,6 +32,7 @@
       }
     ]
   },
+  "native_home_reads": [],
   "cli": {
     "answers_help": true,
     "command": "automations",
@@ -39,6 +40,7 @@
     "subcommands": [
       {
         "name": "list",
+        "sensitive_output": true,
         "description": "List automations and source coverage across known nodes",
         "timeout_ms": 60000,
         "effect": "read",
@@ -47,6 +49,7 @@
       },
       {
         "name": "activity",
+        "sensitive_output": true,
         "description": "Read current managed jobs, recent outcomes and schedules for Mesh Home",
         "timeout_ms": 10000,
         "effect": "read",
@@ -55,6 +58,7 @@
       },
       {
         "name": "status",
+        "sensitive_output": true,
         "description": "Report observed automation states and source coverage",
         "timeout_ms": 60000,
         "effect": "read",
@@ -63,6 +67,7 @@
       },
       {
         "name": "show",
+        "sensitive_output": true,
         "description": "Inspect one automation by its stable id",
         "timeout_ms": 60000,
         "effect": "read",
@@ -334,6 +339,7 @@
     }
   ],
   "runtime": {
+    "routers": ["./home-inventory-native-router.mjs"],
     "modules": {
       "scheduler": "scheduler.mjs"
     },
@@ -351,6 +357,9 @@
         "tag": "tr-automations",
         "module": "ui/home.js",
         "description": "Live automation inventory with per-source node coverage",
+        "props": {
+          "host": { "type": "object", "required": true, "description": "Authenticated scoped host with typed owner Automations inventory service; no generic remote inventory reads." }
+        },
         "events": [],
         "tokens": [
           "color-text",
