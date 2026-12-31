@@ -80,10 +80,12 @@ describe('runDuePluginTasks', () => {
   let alerts;
   let nextResult;
 
+  // Real Core/SSSS imports may exceed Vitest's ten-second hook budget on busy mesh hosts.
+  // Bound only fixture setup; scheduler test assertions and execution deadlines stay unchanged.
   beforeAll(async () => {
     realCore = await loadCore(PACKAGE_ROOT);
     ({ writeFixturePlugin } = await import(path.join(PACKAGE_ROOT, 'src/core/testing/plugin-fixture.mjs')));
-  });
+  }, 45_000);
 
   const pluginDir = () => path.join(root, 'home-agent', 'skills', 'total-recall', 'plugins', 'ticker');
   const recordPath = () => path.join(root, 'home-agent', 'skills', 'total-recall', 'memory-vault', 'system', 'plugins', 'ticker.md');
