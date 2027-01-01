@@ -45,7 +45,20 @@
         "timeout_ms": 60000,
         "effect": "read",
         "output": "json",
-        "args": []
+        "args": [],
+        "when_to_use": "List automations and source coverage across known nodes.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations list",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present automations list --json"
+        ],
+        "next_commands": [
+          "present automations status --json"
+        ]
       },
       {
         "name": "activity",
@@ -54,7 +67,20 @@
         "timeout_ms": 10000,
         "effect": "read",
         "output": "json",
-        "args": []
+        "args": [],
+        "when_to_use": "Read current managed jobs, recent outcomes and schedules for Mesh Home.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations activity",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present automations activity --json"
+        ],
+        "next_commands": [
+          "present automations list --json"
+        ]
       },
       {
         "name": "status",
@@ -63,7 +89,21 @@
         "timeout_ms": 60000,
         "effect": "read",
         "output": "json",
-        "args": []
+        "args": [],
+        "when_to_use": "Report observed automation states and source coverage.",
+        "returns": {
+          "ok": "boolean",
+          "status": "automations readiness and capability state",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present automations status --json"
+        ],
+        "next_commands": [
+          "present automations list --json",
+          "present automations activity --json"
+        ]
       },
       {
         "name": "show",
@@ -79,6 +119,19 @@
             "type": "boolean",
             "label": "Local terminal failure receipt"
           }
+        ],
+        "when_to_use": "Inspect one automation by its stable id.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations show",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": false,
+        "examples": [
+          "present automations show --json"
+        ],
+        "next_commands": [
+          "present automations list --json"
         ]
       },
       {
@@ -87,7 +140,20 @@
         "timeout_ms": 600000,
         "effect": "write",
         "output": "json",
-        "args": []
+        "args": [],
+        "when_to_use": "Run dream, including decay, for every brain on this node.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations dream",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present automations dream --json"
+        ],
+        "next_commands": [
+          "present automations list --json"
+        ]
       },
       {
         "name": "resume",
@@ -114,6 +180,19 @@
             "label": "Clear quarantined failure incidents (with --apply)",
             "type": "boolean"
           }
+        ],
+        "when_to_use": "Preview missed schedule slots and quarantined tasks; --apply skips missed slots, --latest runs one, --reset clears quarantine.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations resume",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present automations resume --json"
+        ],
+        "next_commands": [
+          "present automations list --json"
         ]
       },
       {
@@ -141,6 +220,19 @@
             "label": "Unschedule quarantined composed bindings (requires --apply)",
             "type": "boolean"
           }
+        ],
+        "when_to_use": "Audit unplaced, quarantined, failing and missed-slot automations; --apply places unplaced tasks and skips missed slots.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations hygiene",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present automations hygiene --json"
+        ],
+        "next_commands": [
+          "present automations list --json"
         ]
       },
       {
@@ -148,7 +240,20 @@
         "description": "Cancel one pending local durable task through its owner",
         "effect": "write",
         "output": "json",
-        "args": []
+        "args": [],
+        "when_to_use": "Cancel one pending local durable task through its owner.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations cancel",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present automations cancel --json"
+        ],
+        "next_commands": [
+          "present automations list --json"
+        ]
       },
       {
         "name": "queue",
@@ -176,6 +281,19 @@
             "label": "Preview only (the default)",
             "type": "boolean"
           }
+        ],
+        "when_to_use": "Plan durable-queue hygiene (dedupe, TTL, depth) across active brains; --apply cancels the planned tasks.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations queue",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present automations queue <prune> --json"
+        ],
+        "next_commands": [
+          "present automations list --json"
         ]
       },
       {
@@ -210,6 +328,19 @@
             "label": "Separate approved read-only recovery command",
             "type": "string"
           }
+        ],
+        "when_to_use": "Schedule a registered composed command in its current workspace.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations schedule",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present automations schedule <command> --cron <cron> --json"
+        ],
+        "next_commands": [
+          "present automations list --json"
         ]
       },
       {
@@ -226,6 +357,19 @@
             "positional": true,
             "required": true
           }
+        ],
+        "when_to_use": "Run a bound composed command on demand.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations run",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present automations run <binding> --json"
+        ],
+        "next_commands": [
+          "present automations list --json"
         ]
       },
       {
@@ -241,6 +385,19 @@
             "positional": true,
             "required": true
           }
+        ],
+        "when_to_use": "Remove a local schedule while retaining its command.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations unschedule",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present automations unschedule <binding> --json"
+        ],
+        "next_commands": [
+          "present automations list --json"
         ]
       },
       {
@@ -268,6 +425,19 @@
             "type": "boolean",
             "label": "Remove the placement"
           }
+        ],
+        "when_to_use": "Choose the mesh node that runs a plugin's selected-node scheduled tasks, or leave them unplaced.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations place",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present automations place --json"
+        ],
+        "next_commands": [
+          "present automations list --json"
         ]
       },
       {
@@ -318,6 +488,19 @@
             "type": "number",
             "label": "Minimum agy quota remaining percent"
           }
+        ],
+        "when_to_use": "Inspect or update the FinOps, harness, and model policy for scheduled LLM automations.",
+        "returns": {
+          "ok": "boolean",
+          "result": "json payload for automations policy",
+          "meta": "owner, effect, duration_ms, warnings, and next_commands"
+        },
+        "mutates_ssss": true,
+        "examples": [
+          "present automations policy --json"
+        ],
+        "next_commands": [
+          "present automations list --json"
         ]
       }
     ]
@@ -339,7 +522,9 @@
     }
   ],
   "runtime": {
-    "routers": ["./home-inventory-native-router.mjs"],
+    "routers": [
+      "./home-inventory-native-router.mjs"
+    ],
     "modules": {
       "scheduler": "scheduler.mjs"
     },
@@ -358,7 +543,11 @@
         "module": "ui/home.js",
         "description": "Live automation inventory with per-source node coverage",
         "props": {
-          "host": { "type": "object", "required": true, "description": "Authenticated scoped host with typed owner Automations inventory service; no generic remote inventory reads." }
+          "host": {
+            "type": "object",
+            "required": true,
+            "description": "Authenticated scoped host with typed owner Automations inventory service; no generic remote inventory reads."
+          }
         },
         "events": [],
         "tokens": [
