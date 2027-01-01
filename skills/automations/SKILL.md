@@ -80,9 +80,11 @@ receipt. Coverage stays partial when an older peer cannot return a source.
 
 Raw `list`, `activity`, `status` and `show` output is sensitive and must not run through the generic native Home scoped CLI reader. The typed `automationsInventory()` host callback reads only the fixed local-global owner projection through `POST /api/automations/home-inventory`, with verified signed dashboard owner cookie and same-origin request. No selector, query, direct generic fallback or action is accepted. Other scopes remain unavailable, and stale results are cleared on selection changes. The response omits private commands, origins, account fields, receipts and executable actions; owner CLI continues to own actions and raw inventory.
 
-## Owned Raw Commands
+## Owned Raw Commands & Scheduler Exclusivity
 
 This plugin owns: `(crontab\s+-l\b|launchctl\s+list\b)`.
+
+Never create, enable, or schedule recurring or background work through external chat-harness automations (such as Codex or ChatGPT automations), heartbeats, `launchd`, or `cron`. Schedule all recurring work exclusively through `present automations` on the appropriate enrolled daemon node, reuse existing plugin-owned schedules, and verify execution on the owning node; use external automation tools only to inspect, disable, or remove legacy schedules.
 
 ## Payment and purchase schedules
 
